@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Новогодняя Телеметрия — Live</title>
+<style>
+  :root {
+    --snow: #f0f4f7;
+    --taupe: #c8beb9;
+    --gold: #fac57d;
+    --crimson: #a81817;
+    --pine: #344d2f;
+    --pine-deep: #1e2e1b;
+    --pine-dark: #263922;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html {
+    font-size: clamp(12px, 0.9vw, 14px);
+  }
+
+  body {
+    background-color: var(--pine-deep);
+    color: var(--snow);
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    min-height: 100vh;
+    padding: 16px 22px;
+    overflow-x: hidden;
+  }
+
+  @media (min-width: 1025px) {
+    body {
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+  }
+
+  /* Снег */
+  .snow-layer { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+  .flake {
+    position: absolute; top: -15px; color: var(--snow); opacity: 0.25;
+    animation: fall linear infinite;
+  }
+  @keyframes fall { to { transform: translateY(105vh); } }
+
+  /* Основной контейнер */
+  .dashboard {
+    max-width: 1320px;
+    width: 100%;
+    margin: 0 auto;
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Шапка с таймером и срезом */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid rgba(200, 190, 185, 0.2);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .status-dot {
+    width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+    background: var(--gold);
+    box-shadow: 0 0 10px var(--gold);
+    animation: pulse 1.4s infinite;
+  }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.8); } }
+
+  h1 {
+    font-size: clamp(0.95rem, 1.4vw, 1.15rem);
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--snow);
+  }
+
+  .meta-right {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .date-pill { text-align: right; }
+  .timer-label {
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.9px;
+    color: var(--taupe);
+    margin-bottom: 1px;
+  }
+  .date-val {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--snow);
+  }
+
+  /* Блок обратного отсчета */
+  .countdown-card {
+    background: var(--pine-dark);
+    border: 1px solid rgba(250, 197, 125, 0.4);
+    border-radius: 6px;
+    padding: 4px 10px;
+    display: flex;
+    align-items: center;
+  }
+  .cd-segments { display: flex; align-items: center; gap: 5px; }
+  .cd-unit { display: flex; flex-direction: column; align-items: center; min-width: 28px; }
+  .cd-num { font-size: 1.05rem; font-weight: 800; color: var(--gold); line-height: 1; }
+  .cd-sub { font-size: 0.54rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--taupe); }
+  .cd-sep { color: var(--crimson); font-weight: 800; font-size: 0.9rem; margin-top: -6px; }
+
+  /* Бегущая строка новостей */
+  .ticker {
+    background: var(--pine-dark);
+    border: 1px solid rgba(250, 197, 125, 0.28);
+    border-radius: 4px;
+    padding: 5px 0;
+    margin-bottom: 16px;
+    overflow: hidden;
+    white-space: nowrap;
+    position: relative;
+  }
+  .ticker-track {
+    display: inline-block;
+    padding-left: 100%;
+    font-size: 0.74rem;
+    letter-spacing: 0.4px;
+    color: var(--gold);
+    animation: marquee 32s linear infinite;
+  }
+  .ticker:hover .ticker-track { animation-play-state: paused; }
+  @keyframes marquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-100%); }
+  }
+
+  /* Ровная прямоугольная 3-колоночная сетка */
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(18px, 2.2vw, 28px);
+    align-items: stretch;
+  }
+  @media (max-width: 1024px) {
+    .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .col-right { grid-column: 1 / -1; }
+  }
+  @media (max-width: 680px) {
+    .grid-3 { grid-template-columns: 1fr; }
+    .col-right { grid-column: auto; }
+  }
+
+  .col {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+    min-width: 0;
+    height: 100%;
+  }
+
+  .widget-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--taupe);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .dot-mini { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); display: inline-block; flex-shrink: 0; }
+  .dot-mini.red { background: var(--crimson); }
+
+  .big-stat {
+    font-size: 1.65rem;
+    font-weight: 700;
+    color: var(--snow);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    margin-bottom: 5px;
+  }
+  .stat-sub { font-size: 0.72rem; color: var(--taupe); line-height: 1.3; }
+
+  /* Тонкие прогресс-бары */
+  .thin-bars { display: flex; flex-direction: column; gap: 10px; }
+  .thin-row { display: grid; grid-template-columns: 110px 1fr 36px; align-items: center; gap: 8px; font-size: 0.72rem; }
+  .thin-name { color: var(--snow); font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .thin-track { height: 5px; background: rgba(200, 190, 185, 0.18); border-radius: 2px; overflow: hidden; }
+  .thin-fill { height: 100%; border-radius: 2px; }
+  .thin-pct { text-align: right; color: var(--taupe); font-variant-numeric: tabular-nums; }
+
+  .chart-box svg { width: 100%; height: auto; display: block; }
+  .chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 6px;
+    font-size: 0.66rem;
+    color: var(--taupe);
+  }
+  .chart-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .leg-line { width: 12px; height: 2px; display: inline-block; }
+
+  /* Пунктирные круговые счетчики */
+  .dotted-rings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
+  .d-ring-wrap { position: relative; width: 82px; height: 82px; margin: 0 auto 6px; }
+  .d-ring-wrap svg { width: 100%; height: 100%; display: block; }
+  .d-ring-val {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 0.98rem; font-weight: 700; color: var(--snow); font-variant-numeric: tabular-nums;
+  }
+  .d-ring-title { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.6px; color: var(--gold); margin-bottom: 2px; }
+  .d-ring-desc { font-size: 0.62rem; color: var(--taupe); line-height: 1.25; }
+
+  /* Календарь */
+  .cal-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;
+    text-align: center; font-size: 0.72rem; font-variant-numeric: tabular-nums;
+  }
+  .cal-head { color: var(--snow); font-weight: 700; padding-bottom: 3px; }
+  .cal-day {
+    padding: 5px 0;
+    color: var(--taupe);
+    border-radius: 3px;
+    position: relative;
+    border: 1px solid transparent;
+  }
+  .cal-day.today-mark {
+    border-color: var(--snow);
+    box-shadow: 0 0 0 1px rgba(240, 244, 247, 0.35);
+  }
+  .pill-tag {
+    margin-top: 8px;
+    border: 1px solid rgba(200, 190, 185, 0.35);
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-size: 0.68rem;
+    color: var(--snow);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+  }
+
+  /* Вертикальные бары */
+  .v-bars { display: flex; align-items: flex-end; gap: 5px; height: 74px; margin-top: 8px; }
+  .v-bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; gap: 3px; }
+  .v-bar {
+    width: 100%;
+    background: linear-gradient(to top, var(--pine), var(--gold));
+    border-radius: 3px 3px 0 0;
+    transition: height 0.4s;
+  }
+  .v-bar.red { background: linear-gradient(to top, var(--pine), var(--crimson)); }
+  .v-bar.locked {
+    background: transparent;
+    border: 1px dashed rgba(200, 190, 185, 0.25);
+    border-bottom: none;
+  }
+  .v-bar-lbl { font-size: 0.6rem; color: var(--taupe); font-variant-numeric: tabular-nums; }
+
+  /* Карта */
+  .map-container { position: relative; }
+  .map-container svg { width: 100%; height: auto; display: block; }
+  .map-tooltip {
+    margin-top: 6px;
+    padding: 6px 10px;
+    background: var(--pine-dark);
+    border-left: 3px solid var(--gold);
+    font-size: 0.72rem;
+    color: var(--snow);
+    min-height: 36px;
+    line-height: 1.3;
+  }
+  .pulse-node { cursor: pointer; }
+  .pulse-halo {
+    animation: radar 2s infinite ease-out;
+    transform-origin: center;
+    transform-box: fill-box;
+  }
+  @keyframes radar {
+    0% { transform: scale(0.8); opacity: 0.85; }
+    100% { transform: scale(2.4); opacity: 0; }
+  }
+
+  /* Спарклайны */
+  .spark-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
+  @media (max-width: 420px) { .spark-row { grid-template-columns: 1fr; } }
+  .spark-item { display: flex; align-items: center; justify-content: space-between; gap: 5px; font-size: 0.68rem; }
+
+  /* Письма Деду Морозу */
+  .letters-box {
+    background: var(--pine-dark);
+    border: 1px solid rgba(200, 190, 185, 0.22);
+    border-radius: 4px;
+    padding: 9px 12px;
+  }
+  .letters-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 5px;
+  }
+  .letters-total {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+  }
+  .letters-split {
+    display: flex;
+    height: 6px;
+    border-radius: 2px;
+    overflow: hidden;
+    gap: 2px;
+    margin-bottom: 7px;
+  }
+  .letters-cats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px 10px;
+    font-size: 0.68rem;
+    color: var(--taupe);
+  }
+  .letters-cats div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .letters-cats strong { color: var(--snow); font-variant-numeric: tabular-nums; }
+
+  /* --- РАНДОМНО ВЫГЛЯДЫВАЮЩИЕ ПЕРСОНАЖИ --- */
+  .peeker {
+    position: fixed;
+    z-index: 40;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+    opacity: 0;
+  }
+  .peeker.active { opacity: 1; }
+  .peeker-bubble {
+    background: var(--pine-dark);
+    border: 1px solid var(--gold);
+    color: var(--snow);
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 12px;
+    white-space: nowrap;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  }
+  .peeker-bubble.grinch-b { border-color: var(--crimson); color: var(--gold); }
+
+  .peeker.side-left {
+    left: 0;
+    flex-direction: row;
+    transform: translateX(-115%) rotate(-8deg);
+  }
+  .peeker.side-left.active { transform: translateX(-4px) rotate(6deg); }
+
+  .peeker.side-right {
+    right: 0;
+    flex-direction: row-reverse;
+    transform: translateX(115%) rotate(8deg);
+  }
+  .peeker.side-right.active { transform: translateX(4px) rotate(-6deg); }
+
+  .peeker.side-bottom {
+    bottom: 0;
+    flex-direction: column-reverse;
+    transform: translateY(115%);
+  }
+  .peeker.side-bottom.active { transform: translateY(6px); }
+
+  .peeker.side-top {
+    top: 0;
+    flex-direction: column;
+    transform: translateY(-115%);
+  }
+  .peeker.side-top.active { transform: translateY(-4px); }
+
+  @media (max-width: 680px) {
+    .peeker svg { width: 42px; height: 42px; }
+    .peeker-bubble { font-size: 0.62rem; padding: 3px 7px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="snow-layer" id="snow"></div>
+
+<!-- Дед Мороз -->
+<div class="peeker" id="santaPeeker">
+  <svg width="50" height="50" viewBox="0 0 60 60">
+    <polygon points="14,22 42,22 24,4" fill="#a81817"/>
+    <circle cx="23" cy="5" r="4.5" fill="#f0f4f7"/>
+    <rect x="12" y="20" width="32" height="6" rx="3" fill="#f0f4f7"/>
+    <circle cx="28" cy="33" r="11" fill="#fac57d"/>
+    <circle cx="31" cy="31" r="1.6" fill="#1e2e1b"/>
+    <circle cx="36" cy="31" r="1.6" fill="#1e2e1b"/>
+    <circle cx="34" cy="34" r="2.2" fill="#a81817"/>
+    <path d="M17,35 Q28,58 41,35 Q30,41 17,35 Z" fill="#f0f4f7"/>
+    <circle cx="43" cy="44" r="6" fill="#a81817" stroke="#f0f4f7" stroke-width="1.5"/>
+  </svg>
+  <span class="peeker-bubble" id="santaPhrase">С наступающим!</span>
+</div>
+
+<!-- Гринч -->
+<div class="peeker" id="grinchPeeker">
+  <svg width="50" height="50" viewBox="0 0 60 60">
+    <polygon points="18,22 46,22 36,4" fill="#a81817"/>
+    <circle cx="37" cy="5" r="4.5" fill="#f0f4f7"/>
+    <rect x="16" y="20" width="32" height="6" rx="3" fill="#f0f4f7"/>
+    <path d="M20,26 Q16,42 32,46 Q46,42 42,26 Z" fill="#4f7748"/>
+    <line x1="23" y1="30" x2="29" y2="32" stroke="#1e2e1b" stroke-width="2"/>
+    <line x1="37" y1="30" x2="31" y2="32" stroke="#1e2e1b" stroke-width="2"/>
+    <circle cx="26" cy="33" r="1.8" fill="#fac57d"/>
+    <circle cx="34" cy="33" r="1.8" fill="#fac57d"/>
+    <path d="M23,39 Q30,44 38,38" fill="none" stroke="#1e2e1b" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="17" cy="44" r="5.5" fill="#4f7748" stroke="#1e2e1b" stroke-width="1.2"/>
+  </svg>
+  <span class="peeker-bubble grinch-b" id="grinchPhrase">Где мой оливье?!</span>
+</div>
+
+<div class="dashboard">
+  <header>
+    <div class="brand">
+      <span class="status-dot"></span>
+      <h1>НИИ Новогодней Телеметрии // Сводка</h1>
+    </div>
+    <div class="meta-right">
+      <div class="date-pill">
+        <div class="timer-label">Срез данных</div>
+        <div class="date-val" id="currentDateBadge">—</div>
+      </div>
+
+      <div class="countdown-card" aria-label="Обратный отсчет до Нового года">
+        <div>
+          <div class="timer-label">До боя курантов</div>
+          <div class="cd-segments">
+            <div class="cd-unit"><span class="cd-num" id="cdDays">00</span><span class="cd-sub">дн</span></div>
+            <span class="cd-sep">:</span>
+            <div class="cd-unit"><span class="cd-num" id="cdHours">00</span><span class="cd-sub">ч</span></div>
+            <span class="cd-sep">:</span>
+            <div class="cd-unit"><span class="cd-num" id="cdMins">00</span><span class="cd-sub">мин</span></div>
+            <span class="cd-sep">:</span>
+            <div class="cd-unit"><span class="cd-num" id="cdSecs">00</span><span class="cd-sub">сек</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Бегущая строка новостей -->
+  <div class="ticker">
+    <div class="ticker-track">
+      ⚡ СРОЧНО: В супермаркетах зафиксирован дефицит зеленого горошка • Популяция фраз «Давайте уже после праздников» выросла на 340% • В транспорте плотность шуршащих пакетов достигла оранжевого уровня опасности • Средний россиянин уже съел 42% мандаринов, купленных «на стол» • Очевидцы сообщают о подозрительном зеленом силуэте у холодильников с холодцом •
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <!-- КОЛОНКА 1 -->
+    <div class="col">
+      <div>
+        <div class="widget-label">Каналы пожеланий «С наступающим!»</div>
+        <div class="thin-bars">
+          <div class="thin-row">
+            <span class="thin-name">Рабочие чаты</span>
+            <div class="thin-track"><div class="thin-fill" style="width:84%; background:var(--gold);"></div></div>
+            <span class="thin-pct">84%</span>
+          </div>
+          <div class="thin-row">
+            <span class="thin-name">Голосовые</span>
+            <div class="thin-track"><div class="thin-fill" style="width:52%; background:var(--crimson);"></div></div>
+            <span class="thin-pct">52%</span>
+          </div>
+          <div class="thin-row">
+            <span class="thin-name">Вживую в метро</span>
+            <div class="thin-track"><div class="thin-fill" style="width:31%; background:var(--snow);"></div></div>
+            <span class="thin-pct">31%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-box">
+        <div class="widget-label">Новогодние пакеты vs рабочий энтузиазм (25–31 дек)</div>
+        <svg id="enthusiasmSvg" viewBox="0 0 320 175"></svg>
+        <div class="chart-legend">
+          <span><i class="leg-line" style="background:var(--gold);"></i> Новогодние пакеты</span>
+          <span><i class="leg-line" style="background:var(--crimson);"></i> Спрос на горошек</span>
+          <span><i class="leg-line" style="border-top:2px dashed var(--taupe);"></i> Рабочий энтузиазм</span>
+        </div>
+      </div>
+
+      <div class="dotted-rings">
+        <div>
+          <div class="d-ring-wrap">
+            <svg viewBox="0 0 84 84">
+              <circle cx="42" cy="42" r="34" fill="none" stroke="rgba(200,190,185,0.2)" stroke-width="6" stroke-dasharray="3 4"/>
+              <circle cx="42" cy="42" r="34" fill="none" stroke="#fac57d" stroke-width="6" stroke-dasharray="150 220" transform="rotate(-90 42 42)"/>
+            </svg>
+            <div class="d-ring-val" id="bagsVal">41.8</div>
+          </div>
+          <div class="d-ring-title">Пакетов</div>
+          <div class="d-ring-desc">Среднее на 1 вагон</div>
+        </div>
+
+        <div>
+          <div class="d-ring-wrap">
+            <svg viewBox="0 0 84 84">
+              <circle cx="42" cy="42" r="34" fill="none" stroke="rgba(200,190,185,0.2)" stroke-width="6" stroke-dasharray="3 4"/>
+              <circle cx="42" cy="42" r="34" fill="none" stroke="#a81817" stroke-width="6" stroke-dasharray="185 220" transform="rotate(-90 42 42)"/>
+            </svg>
+            <div class="d-ring-val">89%</div>
+          </div>
+          <div class="d-ring-title">Риск задеть</div>
+          <div class="d-ring-desc">Коробкой конфет</div>
+        </div>
+
+        <div>
+          <div class="d-ring-wrap">
+            <svg viewBox="0 0 84 84">
+              <circle cx="42" cy="42" r="34" fill="none" stroke="rgba(200,190,185,0.2)" stroke-width="6" stroke-dasharray="3 4"/>
+              <circle cx="42" cy="42" r="34" fill="none" stroke="#f0f4f7" stroke-width="6" stroke-dasharray="120 220" transform="rotate(-90 42 42)"/>
+            </svg>
+            <div class="d-ring-val">18.4</div>
+          </div>
+          <div class="d-ring-title">Мандарины</div>
+          <div class="d-ring-desc">Кг/мин в офисах</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- КОЛОНКА 2 -->
+    <div class="col">
+      <div>
+        <div class="widget-label"><span class="dot-mini"></span> Пожеланий «С наступающим!» (20–31 дек)</div>
+        <div class="big-stat" id="wishesNum">1 482 910</div>
+        <svg id="wishesWaveSvg" viewBox="0 0 300 66" style="width:100%; height:auto; display:block;"></svg>
+      </div>
+
+      <div>
+        <div class="widget-label">Календарь предпраздничной прокрастинации</div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="pill-tag">
+          <span class="dot-mini red"></span>
+          <span>28–30 дек: пик «Давайте уже после праздников»</span>
+        </div>
+      </div>
+
+      <div>
+        <div class="widget-label"><span class="dot-mini red"></span> Индекс нарезки Оливье (тазиков/час)</div>
+        <div class="big-stat" style="color: var(--gold);" id="olivierStat">1 047</div>
+        <div class="stat-sub">Статистика открывается ежедневно по мере приближения к 31.12</div>
+        <div class="v-bars" id="vBars"></div>
+      </div>
+    </div>
+
+    <!-- КОЛОНКА 3 -->
+    <div class="col col-right">
+      <div class="chart-box">
+        <div class="widget-label">Просмотры по дням: «Гарри Поттер» vs «Ирония судьбы»</div>
+        <svg id="moviesSvg" viewBox="0 0 360 92"></svg>
+        <div class="chart-legend">
+          <span><i class="leg-line" style="background:var(--gold);"></i> Марафон «Гарри Поттера»</span>
+          <span><i class="leg-line" style="background:var(--crimson);"></i> «Ирония судьбы»</span>
+        </div>
+      </div>
+
+      <div class="map-container">
+        <div class="widget-label">География новогоднего настроения (нажмите или наведите на точку)</div>
+        <svg viewBox="0 0 460 155">
+          <path d="M22,70 L55,36 L115,28 L168,42 L235,24 L315,32 L395,24 L442,46 L415,78 L368,86 L345,114 L292,126 L235,118 L185,132 L132,126 L85,136 L42,130 L18,106 Z"
+                fill="#344d2f" stroke="rgba(200,190,185,0.25)" stroke-width="1.5"/>
+
+          <g class="pulse-node" data-title="Санкт-Петербург — 84%" data-desc="Гирлянды в окнах и корюшка полностью победили декабрьскую серость.">
+            <circle class="pulse-halo" cx="56" cy="54" r="7" fill="#fac57d"/>
+            <circle cx="56" cy="54" r="5.5" fill="#fac57d"/>
+          </g>
+          <g class="pulse-node" data-title="Москва и МО — 79%" data-desc="Пробки 9 баллов, но из каждого багажника торчат подарочные пакеты.">
+            <circle class="pulse-halo" cx="68" cy="82" r="9" fill="#a81817"/>
+            <circle cx="68" cy="82" r="6.5" fill="#a81817" stroke="#f0f4f7" stroke-width="1.5"/>
+          </g>
+          <g class="pulse-node" data-title="Краснодарский край — 76%" data-desc="Рекордная плотность домашних застолий, мандаринов и фейерверков на душу населения.">
+            <circle class="pulse-halo" cx="46" cy="116" r="7" fill="#fac57d"/>
+            <circle cx="46" cy="116" r="5.5" fill="#fac57d"/>
+          </g>
+          <g class="pulse-node" data-title="Татарстан — 88%" data-desc="Максимальная концентрация праздничной иллюминации, чак-чака и гуляний.">
+            <circle class="pulse-halo" cx="114" cy="90" r="7" fill="#f0f4f7"/>
+            <circle cx="114" cy="90" r="5.5" fill="#f0f4f7"/>
+          </g>
+          <g class="pulse-node" data-title="Урал — 85%" data-desc="Заготовка пельменей на балкон идет с опережением графика на 140%.">
+            <circle class="pulse-halo" cx="156" cy="86" r="6.5" fill="#fac57d"/>
+            <circle cx="156" cy="86" r="5" fill="#fac57d"/>
+          </g>
+          <g class="pulse-node" data-title="Сибирь — 95%" data-desc="Абсолютный лидер страны по высоте сугробов и запасу бенгальских огней.">
+            <circle class="pulse-halo" cx="245" cy="87" r="10" fill="#fac57d"/>
+            <circle cx="245" cy="87" r="7.5" fill="#fac57d" stroke="#1e2e1b" stroke-width="1.5"/>
+          </g>
+          <g class="pulse-node" data-title="Дальний Восток — 92%" data-desc="Первыми встречают Новый год и первыми доедают прошлогодние салаты.">
+            <circle class="pulse-halo" cx="372" cy="84" r="8" fill="#a81817"/>
+            <circle cx="372" cy="84" r="6" fill="#a81817" stroke="#f0f4f7" stroke-width="1.5"/>
+          </g>
+        </svg>
+        <div class="map-tooltip" id="mapTip">
+          <strong style="color:var(--gold);">Сибирь — 95%</strong>: Абсолютный лидер страны по высоте сугробов и запасу бенгальских огней.
+        </div>
+      </div>
+
+      <div class="spark-row">
+        <div class="spark-item">
+          <span class="dot-mini"></span>
+          <span style="font-weight:700;">ИСКРЕННОСТЬ</span>
+          <svg id="sparkSincerity" width="66" height="18" viewBox="0 0 75 22"></svg>
+          <span id="sincerityPct" style="color:var(--gold); font-weight:700;">87%</span>
+        </div>
+        <div class="spark-item">
+          <span class="dot-mini red"></span>
+          <span style="font-weight:700;">СУЕТА</span>
+          <svg id="sparkRush" width="66" height="18" viewBox="0 0 75 22"></svg>
+          <span id="rushPct" style="color:var(--crimson); font-weight:700;">94%</span>
+        </div>
+      </div>
+
+      <!-- Письма Деду Морозу -->
+      <div class="letters-box">
+        <div class="widget-label" style="margin-bottom:3px;"><span class="dot-mini"></span> Писем Деду Морозу в Великий Устюг</div>
+        <div class="letters-header">
+          <div class="letters-total" id="lettersNum">412 840 шт.</div>
+          <div class="stat-sub">в т.ч. 38% от взрослых</div>
+        </div>
+        <div class="letters-split">
+          <div style="width:42%; background:var(--gold);"></div>
+          <div style="width:27%; background:var(--crimson);"></div>
+          <div style="width:19%; background:var(--snow);"></div>
+          <div style="width:12%; background:var(--taupe);"></div>
+        </div>
+        <div class="letters-cats">
+          <div><span><i class="dot-mini"></i> Гаджеты и Lego</span><strong>42%</strong></div>
+          <div><span><i class="dot-mini red"></i> Просто выспаться</span><strong>27%</strong></div>
+          <div><span><i class="dot-mini" style="background:var(--snow);"></i> Щенки и котята</span><strong>19%</strong></div>
+          <div><span><i class="dot-mini" style="background:var(--taupe);"></i> Без правок в ТЗ</span><strong>12%</strong></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const now = new Date();
+  const month = now.getMonth(); // 11 = декабрь, 0 = январь
+  const day = now.getDate();
+
+  const monthsRu = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+  document.getElementById('currentDateBadge').textContent = `${day} ${monthsRu[month]}`;
+
+  // Единый индекс дня в праздничном окне: 1..31 (декабрь), 32..46 (январь)
+  function toHolidayIdx(m, d) {
+    return m === 11 ? d : 31 + d;
+  }
+  const currentHolidayIdx = (month === 11)
+    ? day
+    : (month === 0 && day <= 15 ? 31 + day : 99);
+
+  function isDateUnlocked(m, d) {
+    return toHolidayIdx(m, d) <= currentHolidayIdx;
+  }
+
+  // Плавная кривая через массив дневных точек
+  function buildSmoothPath(points) {
+    if (points.length === 0) return '';
+    if (points.length === 1) return `M${points[0].x},${points[0].y}`;
+    let d = `M${points[0].x},${points[0].y}`;
+    for (let i = 0; i < points.length - 1; i++) {
+      const p0 = points[i];
+      const p1 = points[i + 1];
+      const cx = ((p0.x + p1.x) / 2).toFixed(1);
+      d += ` C${cx},${p0.y} ${cx},${p1.y} ${p1.x},${p1.y}`;
+    }
+    return d;
+  }
+
+  // Снежинки
+  const snow = document.getElementById('snow');
+  for (let i = 0; i < 32; i++) {
+    const f = document.createElement('div');
+    f.className = 'flake';
+    f.textContent = '•';
+    f.style.left = Math.random() * 100 + 'vw';
+    f.style.fontSize = (8 + Math.random() * 10) + 'px';
+    f.style.animationDuration = (6 + Math.random() * 8) + 's';
+    f.style.animationDelay = Math.random() * 5 + 's';
+    snow.appendChild(f);
+  }
+
+  // Рандомные появления Деда Мороза и Гринча из разных краев экрана
+  (function initRandomPeekers() {
+    const santaEl = document.getElementById('santaPeeker');
+    const santaText = document.getElementById('santaPhrase');
+    const grinchEl = document.getElementById('grinchPeeker');
+    const grinchText = document.getElementById('grinchPhrase');
+
+    const santaPhrases = [
+      'С наступающим!',
+      'Не трогай, это на Новый год!',
+      'Кто еще без мандаринов?',
+      'Все задачи — после 9 января!',
+      'Горошек уже купили?'
+    ];
+
+    const grinchPhrases = [
+      'Где мой оливье?!',
+      'Опять «Иронию судьбы» включили...',
+      'Отменяем куранты!',
+      'Слишком много мишуры!',
+      'Кто съел последний бутерброд?'
+    ];
+
+    const sides = ['side-left', 'side-right', 'side-bottom', 'side-top'];
+
+    function spawnPeeker(el, textEl, phrases) {
+      el.classList.remove('active', ...sides);
+      el.style.top = '';
+      el.style.bottom = '';
+      el.style.left = '';
+      el.style.right = '';
+
+      const side = sides[Math.floor(Math.random() * sides.length)];
+      const phrase = phrases[Math.floor(Math.random() * phrases.length)];
+      textEl.textContent = phrase;
+
+      const offset = (15 + Math.floor(Math.random() * 60)) + '%';
+      if (side === 'side-left' || side === 'side-right') {
+        el.style.top = offset;
+      } else {
+        el.style.left = offset;
+      }
+
+      el.classList.add(side);
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => el.classList.add('active'));
+      });
+
+      setTimeout(() => {
+        el.classList.remove('active');
+      }, 3500);
+    }
+
+    setTimeout(() => {
+      spawnPeeker(santaEl, santaText, santaPhrases);
+      setInterval(() => spawnPeeker(santaEl, santaText, santaPhrases), 8500);
+    }, 1500);
+
+    setTimeout(() => {
+      spawnPeeker(grinchEl, grinchText, grinchPhrases);
+      setInterval(() => spawnPeeker(grinchEl, grinchText, grinchPhrases), 8500);
+    }, 5500);
+  })();
+
+  // 1. График: Пакеты vs рабочий энтузиазм — дневная гранулярность (25–31 дек)
+  (function renderEnthusiasmChart() {
+    const svg = document.getElementById('enthusiasmSvg');
+    const pts = [
+      { label: '25.12', m: 11, d: 25, x: 28,  bags: 145, peas: 148, work: 20 },
+      { label: '26.12', m: 11, d: 26, x: 74,  bags: 134, peas: 142, work: 32 },
+      { label: '27.12', m: 11, d: 27, x: 120, bags: 114, peas: 128, work: 54 },
+      { label: '28.12', m: 11, d: 28, x: 166, bags: 94,  peas: 108, work: 82 },
+      { label: '29.12', m: 11, d: 29, x: 212, bags: 62,  peas: 88,  work: 110 },
+      { label: '30.12', m: 11, d: 30, x: 258, bags: 34,  peas: 46,  work: 138 },
+      { label: '31.12', m: 11, d: 31, x: 304, bags: 18,  peas: 22,  work: 148 }
+    ];
+
+    let unlocked = pts.filter(p => isDateUnlocked(p.m, p.d));
+    if (unlocked.length === 0) unlocked = [pts[0]];
+    const last = unlocked[unlocked.length - 1];
+
+    const grid = `
+      <g stroke="rgba(200,190,185,0.12)" stroke-width="1">
+        <line x1="28" y1="14" x2="304" y2="14"/><line x1="28" y1="48" x2="304" y2="48"/>
+        <line x1="28" y1="83" x2="304" y2="83"/><line x1="28" y1="118" x2="304" y2="118"/>
+        <line x1="28" y1="152" x2="304" y2="152"/>
+        ${pts.map(p => `<line x1="${p.x}" y1="14" x2="${p.x}" y2="152"/>`).join('')}
+      </g>
+      <g fill="#c8beb9" font-size="9" font-family="sans-serif">
+        <text x="4" y="17">100</text><text x="8" y="51">75</text>
+        <text x="8" y="86">50</text><text x="8" y="121">25</text><text x="14" y="154">0</text>
+      </g>`;
+
+    const futureZone = last.x < 304
+      ? `<rect x="${last.x}" y="14" width="${304 - last.x}" height="138" fill="rgba(30,46,27,0.55)"/>
+         <line x1="${last.x}" y1="14" x2="${last.x}" y2="152" stroke="#f0f4f7" stroke-width="1" stroke-dasharray="2,2"/>`
+      : '';
+
+    const bagsLine = unlocked.map(p => `${p.x},${p.bags}`).join(' ');
+    const peasLine = unlocked.map(p => `${p.x},${p.peas}`).join(' ');
+    const workLine = unlocked.map(p => `${p.x},${p.work}`).join(' ');
+
+    const xLabels = pts.map(p => {
+      const active = isDateUnlocked(p.m, p.d);
+      return `<text x="${p.x}" y="168" text-anchor="middle" fill="${active ? '#f0f4f7' : 'rgba(200,190,185,0.4)'}">${p.label}</text>`;
+    }).join('');
+
+    svg.innerHTML = `
+      ${grid}
+      ${futureZone}
+      <polyline fill="none" stroke="#fac57d" stroke-width="2.5" points="${bagsLine}"/>
+      <polyline fill="none" stroke="#a81817" stroke-width="2.5" points="${peasLine}"/>
+      <polyline fill="none" stroke="#c8beb9" stroke-width="1.5" stroke-dasharray="3,3" points="${workLine}"/>
+      <circle cx="${last.x}" cy="${last.bags}" r="3.5" fill="#fac57d" stroke="#1e2e1b" stroke-width="1"/>
+      <circle cx="${last.x}" cy="${last.peas}" r="3.5" fill="#a81817" stroke="#f0f4f7" stroke-width="1"/>
+      <circle cx="${last.x}" cy="${last.work}" r="3" fill="#c8beb9"/>
+      <g font-size="8.5" font-weight="600">${xLabels}</g>`;
+  })();
+
+  // 2. Волновой график пожеланий — дневная гранулярность (20–31 дек)
+  (function renderWishesWave() {
+    const svg = document.getElementById('wishesWaveSvg');
+    const raw = [
+      { d: 20, y: 46 }, { d: 21, y: 40 }, { d: 22, y: 43 }, { d: 23, y: 34 },
+      { d: 24, y: 24 }, { d: 25, y: 31 }, { d: 26, y: 37 }, { d: 27, y: 22 },
+      { d: 28, y: 14 }, { d: 29, y: 20 }, { d: 30, y: 11 }, { d: 31, y: 7 }
+    ];
+    const pts = raw.map((item, i) => ({
+      m: 11,
+      d: item.d,
+      x: +(8 + i * ((292 - 8) / (raw.length - 1))).toFixed(1),
+      y: item.y
+    }));
+
+    let unlocked = pts.filter(p => isDateUnlocked(p.m, p.d));
+    if (unlocked.length === 0) unlocked = [pts[0]];
+    const first = unlocked[0];
+    const last = unlocked[unlocked.length - 1];
+
+    const linePath = buildSmoothPath(unlocked);
+    const areaPath = unlocked.length > 1
+      ? `${linePath} L${last.x},52 L${first.x},52 Z`
+      : '';
+
+    const ticks = pts.map(p => {
+      const active = isDateUnlocked(p.m, p.d);
+      return `<text x="${p.x}" y="63" text-anchor="middle" font-size="7.5" fill="${active ? '#c8beb9' : 'rgba(200,190,185,0.3)'}">${p.d}</text>`;
+    }).join('');
+
+    svg.innerHTML = `
+      <defs>
+        <linearGradient id="waveGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#fac57d" stop-opacity="0.7"/>
+          <stop offset="100%" stop-color="#fac57d" stop-opacity="0.0"/>
+        </linearGradient>
+      </defs>
+      <line x1="8" y1="52" x2="292" y2="52" stroke="rgba(200,190,185,0.14)" stroke-width="1"/>
+      ${areaPath ? `<path d="${areaPath}" fill="url(#waveGrad)"/>` : ''}
+      ${unlocked.length > 1 ? `<path d="${linePath}" fill="none" stroke="#fac57d" stroke-width="2.4" stroke-linecap="round"/>` : ''}
+      ${last.x < 292 ? `<line x1="${last.x}" y1="6" x2="${last.x}" y2="52" stroke="rgba(240,244,247,0.4)" stroke-width="1" stroke-dasharray="2,2"/>` : ''}
+      <circle cx="${last.x}" cy="${last.y}" r="3.2" fill="#fac57d" stroke="#1e2e1b" stroke-width="1"/>
+      ${ticks}`;
+  })();
+
+  // 3. Календарь декабря
+  (function renderCalendar() {
+    const cal = document.getElementById('calGrid');
+    const heads = ['ПН','ВТ','СР','ЧТ','ПТ','СБ','ВС'];
+    let html = heads.map(h => `<div class="cal-head">${h}</div>`).join('');
+    html += `<div class="cal-day"></div>`;
+
+    for (let d = 1; d <= 31; d++) {
+      let bg = 'transparent';
+      let color = 'var(--taupe)';
+      let weight = '400';
+
+      if (d >= 28 && d <= 30) {
+        bg = '#a81817';
+        color = '#f0f4f7';
+        weight = '700';
+      } else if (d >= 20 && d <= 27) {
+        const ratio = (d - 19) / 9;
+        const alpha = (0.14 + ratio * 0.56).toFixed(2);
+        bg = `rgba(168, 24, 23, ${alpha})`;
+        color = '#f0f4f7';
+        weight = d >= 25 ? '600' : '400';
+      } else if (d === 31) {
+        bg = 'rgba(250, 197, 125, 0.25)';
+        color = '#fac57d';
+        weight = '700';
+      }
+
+      const isToday = (month === 11 && d === day) ? 'today-mark' : '';
+      html += `<div class="cal-day ${isToday}" style="background:${bg}; color:${color}; font-weight:${weight};">${d}</div>`;
+    }
+    cal.innerHTML = html;
+  })();
+
+  // 4. Столбцы Оливье — дневная гранулярность (22–31 дек)
+  (function renderOlivierBars() {
+    const data = [
+      { d: 22, h: 32 }, { d: 23, h: 38 }, { d: 24, h: 45 }, { d: 25, h: 52 },
+      { d: 26, h: 58 }, { d: 27, h: 66 }, { d: 28, h: 78 }, { d: 29, h: 88 },
+      { d: 30, h: 100, peak: true }, { d: 31, h: 92, peak: true }
+    ];
+    const vBars = document.getElementById('vBars');
+    vBars.innerHTML = data.map(item => {
+      const unlocked = isDateUnlocked(11, item.d);
+      if (!unlocked) {
+        return `
+          <div class="v-bar-col">
+            <div class="v-bar locked" style="height:${item.h}%" title="${item.d} декабря — данные еще не открыты"></div>
+            <span class="v-bar-lbl" style="opacity:0.4;">${item.d}</span>
+          </div>`;
+      }
+      return `
+        <div class="v-bar-col">
+          <div class="v-bar ${item.peak ? 'red' : ''}" style="height:${item.h}%"></div>
+          <span class="v-bar-lbl">${item.d}</span>
+        </div>`;
+    }).join('');
+  })();
+
+  // 5. График фильмов (Гарри Поттер vs Ирония судьбы) — дневная гранулярность (25.12–03.01)
+  (function renderMoviesChart() {
+    const svg = document.getElementById('moviesSvg');
+    const pts = [
+      { label: '25.12', m: 11, d: 25, x: 28,  hp: 58, irony: 72 },
+      { label: '26',    m: 11, d: 26, x: 63,  hp: 52, irony: 71 },
+      { label: '27',    m: 11, d: 27, x: 98,  hp: 46, irony: 70 },
+      { label: '28',    m: 11, d: 28, x: 133, hp: 39, irony: 68 },
+      { label: '29',    m: 11, d: 29, x: 168, hp: 34, irony: 64 },
+      { label: '30',    m: 11, d: 30, x: 203, hp: 29, irony: 55 },
+      { label: '31',    m: 11, d: 31, x: 238, hp: 31, irony: 11 },
+      { label: '01.01', m: 0,  d: 1,  x: 273, hp: 22, irony: 34 },
+      { label: '02',    m: 0,  d: 2,  x: 308, hp: 18, irony: 56 },
+      { label: '03',    m: 0,  d: 3,  x: 343, hp: 15, irony: 65 }
+    ];
+
+    let unlocked = pts.filter(p => isDateUnlocked(p.m, p.d));
+    if (unlocked.length === 0) unlocked = [pts[0]];
+    const last = unlocked[unlocked.length - 1];
+
+    const grid = `
+      <g stroke="rgba(200,190,185,0.12)" stroke-width="1">
+        <line x1="28" y1="10" x2="343" y2="10"/>
+        <line x1="28" y1="31" x2="343" y2="31"/>
+        <line x1="28" y1="53" x2="343" y2="53"/>
+        <line x1="28" y1="74" x2="343" y2="74"/>
+        ${pts.map(p => `<line x1="${p.x}" y1="10" x2="${p.x}" y2="74" stroke="rgba(200,190,185,0.08)"/>`).join('')}
+      </g>
+      <g fill="#c8beb9" font-size="8" font-family="sans-serif">
+        <text x="2" y="13">100%</text>
+        <text x="6" y="34">65%</text>
+        <text x="6" y="56">30%</text>
+        <text x="12" y="76">0%</text>
+      </g>`;
+
+    const futureZone = last.x < 343
+      ? `<rect x="${last.x}" y="10" width="${343 - last.x}" height="64" fill="rgba(30,46,27,0.55)"/>
+         <line x1="${last.x}" y1="10" x2="${last.x}" y2="74" stroke="#f0f4f7" stroke-width="1" stroke-dasharray="2,2"/>`
+      : '';
+
+    const hpLine = unlocked.map(p => `${p.x},${p.hp}`).join(' ');
+    const ironyLine = unlocked.map(p => `${p.x},${p.irony}`).join(' ');
+
+    const xLabels = pts.map(p => {
+      const active = isDateUnlocked(p.m, p.d);
+      return `<text x="${p.x}" y="87" text-anchor="middle" fill="${active ? '#f0f4f7' : 'rgba(200,190,185,0.4)'}">${p.label}</text>`;
+    }).join('');
+
+    svg.innerHTML = `
+      ${grid}
+      ${futureZone}
+      <polyline fill="none" stroke="#fac57d" stroke-width="2.5" stroke-linejoin="round" points="${hpLine}"/>
+      <polyline fill="none" stroke="#a81817" stroke-width="2.5" stroke-linejoin="round" points="${ironyLine}"/>
+      <circle cx="${last.x}" cy="${last.hp}" r="3.5" fill="#fac57d" stroke="#1e2e1b" stroke-width="1"/>
+      <circle cx="${last.x}" cy="${last.irony}" r="3.5" fill="#a81817" stroke="#f0f4f7" stroke-width="1"/>
+      <g font-size="8" font-weight="600">${xLabels}</g>`;
+  })();
+
+  // 6. Спарклайны — дневная гранулярность (22–31 дек)
+  (function renderSparklines() {
+    const sincerityData = [
+      { d: 22, v: 64, y: 17 }, { d: 23, v: 68, y: 15 }, { d: 24, v: 72, y: 13 },
+      { d: 25, v: 70, y: 14 }, { d: 26, v: 76, y: 11 }, { d: 27, v: 81, y: 9 },
+      { d: 28, v: 84, y: 7 },  { d: 29, v: 87, y: 6 },  { d: 30, v: 91, y: 4 },
+      { d: 31, v: 96, y: 2 }
+    ];
+    const rushData = [
+      { d: 22, v: 42, y: 19 }, { d: 23, v: 48, y: 17 }, { d: 24, v: 55, y: 15 },
+      { d: 25, v: 61, y: 14 }, { d: 26, v: 69, y: 11 }, { d: 27, v: 77, y: 9 },
+      { d: 28, v: 86, y: 6 },  { d: 29, v: 94, y: 4 },  { d: 30, v: 98, y: 2 },
+      { d: 31, v: 99, y: 2 }
+    ];
+
+    function drawSpark(svgId, pctId, arr, color) {
+      const pts = arr.map((item, i) => ({
+        ...item,
+        x: +(3 + i * (69 / (arr.length - 1))).toFixed(1)
+      }));
+      let unlocked = pts.filter(p => isDateUnlocked(11, p.d));
+      if (unlocked.length === 0) unlocked = [pts[0]];
+      const last = unlocked[unlocked.length - 1];
+
+      document.getElementById(pctId).textContent = `${last.v}%`;
+      document.getElementById(svgId).innerHTML = `
+        <polyline fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" points="${unlocked.map(p => `${p.x},${p.y}`).join(' ')}"/>
+        <circle cx="${last.x}" cy="${last.y}" r="2.3" fill="${color}"/>`;
+    }
+
+    drawSpark('sparkSincerity', 'sincerityPct', sincerityData, '#fac57d');
+    drawSpark('sparkRush', 'rushPct', rushData, '#a81817');
+  })();
+
+  // Интерактив карты
+  const mapTip = document.getElementById('mapTip');
+  document.querySelectorAll('.pulse-node').forEach(node => {
+    const showTip = () => {
+      mapTip.innerHTML = `<strong style="color:var(--gold);">${node.dataset.title}</strong>: ${node.dataset.desc}`;
+    };
+    node.addEventListener('mouseenter', showTip);
+    node.addEventListener('click', showTip);
+  });
+
+  // Живой посекундный таймер до Нового года
+  function updateCountdown() {
+    const cur = new Date();
+    const target = new Date(cur.getFullYear() + 1, 0, 1, 0, 0, 0);
+    const diff = Math.max(0, target - cur);
+
+    const d = Math.floor(diff / 86400000);
+    const h = Math.floor((diff / 3600000) % 24);
+    const m = Math.floor((diff / 60000) % 60);
+    const s = Math.floor((diff / 1000) % 60);
+
+    document.getElementById('cdDays').textContent = String(d).padStart(2, '0');
+    document.getElementById('cdHours').textContent = String(h).padStart(2, '0');
+    document.getElementById('cdMins').textContent = String(m).padStart(2, '0');
+    document.getElementById('cdSecs').textContent = String(s).padStart(2, '0');
+  }
+  setInterval(updateCountdown, 1000);
+  updateCountdown();
+
+  // Живые счетчики
+  const dayFactor = month === 11 ? Math.max(0.25, day / 31) : 1;
+  let wishes = Math.round(1580000 * dayFactor);
+  let letters = Math.round(440000 * dayFactor);
+  document.getElementById('wishesNum').textContent = wishes.toLocaleString('ru-RU');
+  document.getElementById('lettersNum').textContent = letters.toLocaleString('ru-RU') + ' шт.';
+  document.getElementById('olivierStat').textContent = Math.round(1120 * dayFactor).toLocaleString('ru-RU');
+
+  setInterval(() => {
+    wishes += Math.floor(Math.random() * 4) + 1;
+    letters += Math.floor(Math.random() * 2) + 1;
+    document.getElementById('wishesNum').textContent = wishes.toLocaleString('ru-RU');
+    document.getElementById('lettersNum').textContent = letters.toLocaleString('ru-RU') + ' шт.';
+    document.getElementById('bagsVal').textContent = (41.4 + Math.random() * 0.9).toFixed(1);
+  }, 2000);
+</script>
+</body>
+</html>
